@@ -30,3 +30,10 @@ This library is an independent implementation based on publicly available docume
 Use this library at your own risk. Proper operation of hardware and compliance with applicable laws and regulations is the sole responsibility of the user.
 
 This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+
+
+## Funding
+
+Development of Dirigo has been supported in part by the National Cancer Institute of the National Institutes of Health under award numbers K99CA307867 and R01CA249151.
+
+The content of this repository is solely the responsibility of the authors and does not necessarily represent the official views of the National Institutes of Health.
