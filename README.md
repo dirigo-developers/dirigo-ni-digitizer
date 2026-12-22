@@ -36,10 +36,10 @@ type = "ni"
 device_name = "Dev1"
 ```
 
-Save the following example as `default.toml` in the `digitizer` folder inside your Dirigo 
-settings directory. This profile configures two analog inputs, `ai0` and `ai1`, each with 
-a sample rate of 100 kS/s. Keep in mind that on X series cards are multiplexed-input 
-devices, and are subject to a maximum aggregate sample rate.
+Save the following example as `default_profile.toml` in the `digitizer` folder inside 
+your Dirigo settings directory. This profile configures two analog inputs, `ai0` and 
+`ai1`, each with a sample rate of 100 kS/s. Keep in mind that on X series cards are 
+multiplexed-input devices, and are subject to a maximum aggregate sample rate.
 
 ```toml
 [[channels]]
@@ -67,9 +67,6 @@ edge = "rising"
 source = "internal"
 slope = "rising"
 ```
-
-In your acquisition specification, set `digitizer_profile` to `"default"`, the profile 
-filename without the `.toml` extension.
 
 
 ## Legal Disclaimer

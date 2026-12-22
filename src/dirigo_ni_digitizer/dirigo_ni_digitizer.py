@@ -716,23 +716,29 @@ class NIAcquire(digitizer.Acquire):
     def buffers_acquired(self) -> int:
         return self._buffers_acquired
 
-    def get_next_completed_buffer(self, acq_product: AcquisitionProduct):
+    def get_next_completed_buffer(self, acq_buffer: AcquisitionProduct, timeout: units.Time | None):
         """
         Reads the next chunk of data from the device buffer. For NI, this typically 
         means calling read once we have enough samples. 
         """
         if not self._active.is_set():
             raise RuntimeError("Acquisition not started.")
+
+        if timeout is None:
+            timeout_ = 10.0
+        else:
+            timeout_ = float(timeout)
         
         # --- ANALOG MODE ---
         if self._input_mode == digitizer.InputMode.ANALOG:
             reader = cast(AnalogUnscaledReader, self._readers[0])
-            Ny, Ns, Nc = acq_product.data.shape
+            Ny, Ns, Nc = acq_buffer.data.shape
             reader.read_int16(
-                data                          = self._prealloc,
-                number_of_samples_per_channel = Ny * Ns
+                data=self._prealloc,
+                number_of_samples_per_channel=Ny * Ns,
+                timeout=timeout_,
             )
-            acq_product.data[...] = np.moveaxis(self._prealloc.reshape(Nc, Ny, Ns), 0, -1)
+            acq_buffer.data[...] = np.moveaxis(self._prealloc.reshape(Nc, Ny, Ns), 0, -1)
 
         # --- EDGE COUNTING MODE ---
         else: 
@@ -758,11 +764,11 @@ class NIAcquire(digitizer.Acquire):
             data = np.diff(data_multiple_channels, axis=0).astype(np.uint16)
             self._last_samples = data_multiple_channels[-1,:]
             data.shape = (self.records_per_buffer, self.record_length, self.n_channels_enabled)
-            acq_product.data[...] = data
+            acq_buffer.data[...] = data
 
         if self._timestamps_enabled:
             # calculate timestamps
-            acq_product.timestamps = self._buffers_acquired \
+            acq_buffer.timestamps = self._buffers_acquired \
                 * self._buffer_period + self._base_timestamps
 
         self._buffers_acquired += 1
@@ -821,7 +827,7 @@ class NIDigitizer(digitizer.Digitizer):
         self._device = get_device(device_name)
 
         # Get channel names from default profile 
-        profile = load_toml(self.PROFILE_LOCATION / "default.toml")
+        profile = load_toml(self.PROFILE_LOCATION / "default_profile.toml")
         channel_names: list[str] = [c["channel"] for c in profile["channels"]]
 
         # Infer channel input mode from profile->channels->channels
