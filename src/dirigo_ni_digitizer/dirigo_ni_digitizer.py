@@ -299,7 +299,7 @@ class NISampleClock(digitizer.SampleClock):
     @rate.setter
     def rate(self, value: SampleRate):        
         value = SampleRate(value)
-        if not self.rate_options.within_range(value):
+        if value not in self.rate_options:
             raise ValueError(
                 f"Requested pixel sample rate ({value}) is outside "
                 f"supported range {self.rate_options}"
