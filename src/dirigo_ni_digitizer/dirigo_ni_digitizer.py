@@ -1,23 +1,36 @@
 from functools import cached_property
 from typing import cast
 
-import numpy as np
 import nidaqmx
 import nidaqmx.system
-from nidaqmx.stream_readers import AnalogUnscaledReader, CounterReader
-from nidaqmx.constants import (
-    ProductCategory, Coupling, Edge, AcquisitionType, TerminalConfiguration
-)
-
-from dirigo.components import units
+import numpy as np
 from dirigo.components.io import load_toml
 from dirigo.hw_interfaces import digitizer
-from dirigo.sw_interfaces.acquisition import AcquisitionProduct
 from dirigo.plugins.scanners import (
-    CounterRegistry, get_device, validate_ni_channel, 
-    get_min_ao_rate, get_max_ao_rate
+    CounterRegistry,
+    get_device,
+    get_max_ao_rate,
+    get_min_ao_rate,
+    validate_ni_channel,
 )
-
+from dirigo.quantity import (
+    IntRange,
+    Resistance,
+    SampleRate,
+    SampleRateRange,
+    Time,
+    Voltage,
+    VoltageRange,
+)
+from dirigo.sw_interfaces.acquisition import AcquisitionProduct
+from nidaqmx.constants import (
+    AcquisitionType,
+    Coupling,
+    Edge,
+    ProductCategory,
+    TerminalConfiguration,
+)
+from nidaqmx.stream_readers import AnalogUnscaledReader, CounterReader
 
 
 class NIAnalogChannel(digitizer.Channel):
@@ -47,8 +60,8 @@ class NIAnalogChannel(digitizer.Channel):
         self.__class__._INDEX += 1
 
         self._coupling: digitizer.ChannelCoupling | None = None 
-        self._impedance: units.Resistance | digitizer.ImpedanceMode | None = None  # Not adjustable on most boards
-        self._input_range: units.VoltageRange | None = None 
+        self._impedance: Resistance | digitizer.ImpedanceMode | None = None  # Not adjustable on most boards
+        self._input_range: VoltageRange | None = None 
 
     @property
     def index(self) -> int:
@@ -73,18 +86,18 @@ class NIAnalogChannel(digitizer.Channel):
         return set([rvs_table[ni_c] for ni_c in ni_couplings])
 
     @property
-    def impedance(self) -> units.Resistance | digitizer.ImpedanceMode:
+    def impedance(self) -> Resistance | digitizer.ImpedanceMode:
         if len(self.impedance_options) == 1:
             return next(iter(self.impedance_options))
         else:
             raise NotImplementedError("Multiple impedances not yet implemented.")
 
     @impedance.setter
-    def impedance(self, impedance: units.Resistance | digitizer.ImpedanceMode):
+    def impedance(self, impedance: Resistance | digitizer.ImpedanceMode):
         pass # no-op for now
 
     @cached_property
-    def impedance_options(self) -> set[units.Resistance | digitizer.ImpedanceMode]:
+    def impedance_options(self) -> set[Resistance | digitizer.ImpedanceMode]:
         if self._device.product_category == ProductCategory.X_SERIES_DAQ:
             return set([digitizer.ImpedanceMode.HIGH,])
         elif self._device.product_category == ProductCategory.S_SERIES_DAQ:
@@ -93,13 +106,13 @@ class NIAnalogChannel(digitizer.Channel):
             raise RuntimeError(f"Unsupported device series {self._device.product_category}")
 
     @property
-    def input_range(self) -> units.VoltageRange:
+    def input_range(self) -> VoltageRange:
         if self._input_range is None:
             raise RuntimeError("Input range is not initialized.")
         return self._input_range
 
     @input_range.setter
-    def input_range(self, new_rng: units.VoltageRange):
+    def input_range(self, new_rng: VoltageRange):
         if new_rng not in self.range_options:
             valid = list(self.range_options)
             raise ValueError(f"Range {new_rng} invalid. Valid options: {valid}")
@@ -107,7 +120,7 @@ class NIAnalogChannel(digitizer.Channel):
         self._input_range = new_rng
 
     @cached_property
-    def range_options(self) -> set[units.VoltageRange]:
+    def range_options(self) -> set[VoltageRange]:
         r = self._device.ai_voltage_rngs
         # This returns something like:
         # [-0.1, 0.1, -0.2, 0.2, -0.5, 0.5, -1.0, 1.0, -2.0, 2.0, -5.0, 5.0, -10.0, 10.0]
@@ -117,21 +130,21 @@ class NIAnalogChannel(digitizer.Channel):
                 raise RuntimeError("Encountered unexpected non-symmetric range")
 
         return {
-            (units.VoltageRange(min=l,max=h)) for l,h in zip(r[0::2],r[1::2])
+            (VoltageRange(min=l,max=h)) for l,h in zip(r[0::2],r[1::2])
         }
     
     @property
-    def offset(self) -> units.Voltage:
-        return units.Voltage("0 V")
+    def offset(self) -> Voltage:
+        return Voltage("0 V")
     
     @offset.setter
-    def offset(self, offset: units.Voltage):
-        if offset != units.Voltage("0 V"):
+    def offset(self, offset: Voltage):
+        if offset != Voltage("0 V"):
             raise ValueError("DC offset is not settable for analog NI digitizer.")
         
     @property
-    def offset_range(self) -> units.VoltageRange:
-        return units.VoltageRange("0 V", "0 V")
+    def offset_range(self) -> VoltageRange:
+        return VoltageRange("0 V", "0 V")
     
     @property
     def channel_name(self) -> str:
@@ -169,30 +182,30 @@ class NICounterChannel(digitizer.Channel):
         return set([digitizer.ChannelCoupling.DC])
     
     @property
-    def impedance(self) -> units.Resistance | digitizer.ImpedanceMode:
+    def impedance(self) -> Resistance | digitizer.ImpedanceMode:
         return digitizer.ImpedanceMode.HIGH
     
     @impedance.setter
-    def impedance(self, impedance: units.Resistance | digitizer.ImpedanceMode):
+    def impedance(self, impedance: Resistance | digitizer.ImpedanceMode):
         if impedance != digitizer.ImpedanceMode.HIGH:
             raise ValueError("Counter input impedance can only be high") 
 
     @cached_property
-    def impedance_options(self) -> set[units.Resistance | digitizer.ImpedanceMode]:
+    def impedance_options(self) -> set[Resistance | digitizer.ImpedanceMode]:
         return set([digitizer.ImpedanceMode.HIGH])
     
     @property
-    def input_range(self) -> units.VoltageRange:
-        return units.VoltageRange("0 V", "5 V")
+    def input_range(self) -> VoltageRange:
+        return VoltageRange("0 V", "5 V")
 
     @input_range.setter
-    def input_range(self, new_rng: units.VoltageRange):
-        if new_rng != units.VoltageRange("0 V", "5 V"):
+    def input_range(self, new_rng: VoltageRange):
+        if new_rng != VoltageRange("0 V", "5 V"):
             raise ValueError("Counter input range is not settable.") 
 
     @cached_property
-    def range_options(self) -> set[units.VoltageRange]:
-        return set([units.VoltageRange("0 V", "5 V")])
+    def range_options(self) -> set[VoltageRange]:
+        return set([VoltageRange("0 V", "5 V")])
 
     @property
     def inverted(self) -> bool:
@@ -278,14 +291,14 @@ class NISampleClock(digitizer.SampleClock):
                 digitizer.SampleClockSource.EXTERNAL}
 
     @property
-    def rate(self) -> units.SampleRate:
+    def rate(self) -> SampleRate:
         if self._rate is None:
             raise RuntimeError("Sample rate not initialized.")
-        return units.SampleRate(self._rate)
+        return SampleRate(self._rate)
 
     @rate.setter
-    def rate(self, value: units.SampleRate):        
-        value = units.SampleRate(value)
+    def rate(self, value: SampleRate):        
+        value = SampleRate(value)
         if not self.rate_options.within_range(value):
             raise ValueError(
                 f"Requested pixel sample rate ({value}) is outside "
@@ -295,7 +308,7 @@ class NISampleClock(digitizer.SampleClock):
         self._rate = float(value)
 
     @property
-    def rate_options(self) -> units.SampleRateRange:
+    def rate_options(self) -> SampleRateRange:
         """
         NI boards generally support a continuous range up to some max.
         If you want to provide a discrete set, adapt. 
@@ -304,13 +317,13 @@ class NISampleClock(digitizer.SampleClock):
             if self._device.product_category == ProductCategory.X_SERIES_DAQ:
                 # For X-series analog sampling, sample rate is dependent on number of channels enabled
                 nchannels_enabled = sum([channel.enabled for channel in self._channels])
-                return units.SampleRateRange(
+                return SampleRateRange(
                     min=self._min_ai_rate(), 
                     max=self._max_ai_rate(nchannels_enabled)
                 )
             elif self._device.product_category == ProductCategory.S_SERIES_DAQ:
                 # For S-series (Simultaneous sampling), sample rate is independent of number channels activated
-                return units.SampleRateRange(
+                return SampleRateRange(
                     min=self._min_ai_rate(), 
                     max=self._max_ai_rate()
                 )
@@ -318,24 +331,24 @@ class NISampleClock(digitizer.SampleClock):
                 raise RuntimeError(f"Unsupported product category: {self._device.product_category}")
         else:
             # For edge counting, rate must be in AO rate range (which will be sample/pixel clock)
-            return units.SampleRateRange(
+            return SampleRateRange(
                 min=get_min_ao_rate(self._device), 
                 max=get_max_ao_rate(self._device)
             )
         
-    def _max_ai_rate(self, channels_enabled: int = 1) -> units.SampleRate:
+    def _max_ai_rate(self, channels_enabled: int = 1) -> SampleRate:
         if not isinstance(channels_enabled, int):
             raise ValueError("channels_enabled must be integer")
         if channels_enabled > 1:
-            aggregate_rate = units.SampleRate(self._device.ai_max_multi_chan_rate)
+            aggregate_rate = SampleRate(self._device.ai_max_multi_chan_rate)
             return aggregate_rate / channels_enabled
         elif channels_enabled == 1:
-            return units.SampleRate(self._device.ai_max_single_chan_rate)
+            return SampleRate(self._device.ai_max_single_chan_rate)
         else:
             raise ValueError("channels_enabled must be > 1")
         
-    def _min_ai_rate(self) -> units.SampleRate:
-        return units.SampleRate(self._device.ai_min_rate)
+    def _min_ai_rate(self) -> SampleRate:
+        return SampleRate(self._device.ai_min_rate)
     
     @property
     def edge(self) -> str:
@@ -362,7 +375,7 @@ class NITrigger(digitizer.Trigger):
 
         self._source_channel: str = "/Dev1/ao/StartTrigger"  # e.g. "PFI0" or "None" for immediate 
         self._slope: digitizer.TriggerSlope | None = None
-        self._level = units.Voltage(0.0)
+        self._level = Voltage(0.0)
         self._ext_range = "+/-10V"
 
     # trigger source with NI is tricky to abstract because it could come from many different channels
@@ -402,15 +415,15 @@ class NITrigger(digitizer.Trigger):
                 digitizer.TriggerSlope.FALLING}
 
     @property
-    def level(self) -> units.Voltage:
+    def level(self) -> Voltage:
         return NotImplemented
 
     @level.setter
-    def level(self, level: units.Voltage):
+    def level(self, level: Voltage):
         pass  # Typically not used for digital triggers
 
     @property
-    def level_limits(self) -> units.VoltageRange:
+    def level_limits(self) -> VoltageRange:
         return NotImplemented
 
     @property
@@ -430,22 +443,22 @@ class NITrigger(digitizer.Trigger):
         return {digitizer.ExternalTriggerCoupling.DC}
     
     @property
-    def external_impedance(self) -> units.Resistance | digitizer.ImpedanceMode:
+    def external_impedance(self) -> Resistance | digitizer.ImpedanceMode:
         return digitizer.ImpedanceMode.HIGH
 
     @external_impedance.setter
-    def external_impedance(self, imp: units.Resistance | digitizer.ImpedanceMode):
+    def external_impedance(self, imp: Resistance | digitizer.ImpedanceMode):
         if imp != digitizer.ImpedanceMode.HIGH:
             raise ValueError(f"Invalid external trigger impedance mode {imp}" 
                              f"Supported options: {self.external_impedance_options}")
 
     @property
-    def external_impedance_options(self) -> set[units.Resistance | digitizer.ImpedanceMode]:
+    def external_impedance_options(self) -> set[Resistance | digitizer.ImpedanceMode]:
         return {digitizer.ImpedanceMode.HIGH}
 
     @property
-    def external_range(self) -> units.VoltageRange:
-        return units.VoltageRange("0 V", "5 V")
+    def external_range(self) -> VoltageRange:
+        return VoltageRange("0 V", "5 V")
 
     @external_range.setter
     def external_range(self, r: str):
@@ -454,7 +467,7 @@ class NITrigger(digitizer.Trigger):
                              f"Suppoted range: {self.external_range}.")
 
     @property
-    def external_range_options(self) -> set[units.VoltageRange]:
+    def external_range_options(self) -> set[VoltageRange]:
         return {self.external_range}
 
 
@@ -500,8 +513,8 @@ class NIAcquire(digitizer.Acquire):
             raise ValueError("No trigger offset (pre-trigger/delay) is supported for NI DAQ")
     
     @property
-    def trigger_delay_range(self) -> units.IntRange:
-        return units.IntRange(min=0, max=0)
+    def trigger_delay_range(self) -> IntRange:
+        return IntRange(min=0, max=0)
     
     @property
     def pre_trigger_delay_step(self):
@@ -716,7 +729,7 @@ class NIAcquire(digitizer.Acquire):
     def buffers_acquired(self) -> int:
         return self._buffers_acquired
 
-    def get_next_completed_buffer(self, acq_buffer: AcquisitionProduct, timeout: units.Time | None):
+    def get_next_completed_buffer(self, acq_buffer: AcquisitionProduct, timeout: Time | None):
         """
         Reads the next chunk of data from the device buffer. For NI, this typically 
         means calling read once we have enough samples. 
@@ -861,16 +874,16 @@ class NIDigitizer(digitizer.Digitizer):
         self.aux_io = NIAuxiliaryIO(device=self._device)
 
     @cached_property
-    def data_range(self) -> units.IntRange:
+    def data_range(self) -> IntRange:
         """Range of the returned data."""
         if self.input_mode == digitizer.InputMode.ANALOG:
             N = self.bit_depth
-            return units.IntRange(min=-2**N//2, max=2**N//2 - 1)
+            return IntRange(min=-2**N//2, max=2**N//2 - 1)
         else:
             # For edge counting, use uint8 (max 256 edges/photons per pixel)
             # technically the counters support up to 32 bits, but it's unlikely
             # anyone will need this range
-            return units.IntRange(min=0, max=2**8 - 1)
+            return IntRange(min=0, max=2**8 - 1)
         
     @cached_property
     def bit_depth(self) -> int:
