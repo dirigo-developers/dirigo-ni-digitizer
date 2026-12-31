@@ -715,8 +715,9 @@ class NIAcquire(digitizer.Acquire):
 
         self._base_timestamps = np.arange(self.records_per_buffer) \
             * self.record_length / self._sample_clock.rate
-        self._buffer_period = self.records_per_buffer \
-            * self.record_length / self._sample_clock.rate
+        self._buffer_period = float(
+            self.records_per_buffer * self.record_length / self._sample_clock.rate
+        )
 
         # Start the task(s)
         self._active.set()
